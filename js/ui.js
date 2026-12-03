@@ -39,7 +39,8 @@ export class UI {
 
     this.toastQueue = [];
     this.toastTimer = 0;
-    this.lastHud = { score: -1, best: -1, items: -1 };
+    this.lastHud = { score: -1, best: -1, items: -1, phase: -1, pct: -1 };
+    this.runPhase = 0;
 
     this.el = {
       app: $('app'),
@@ -48,6 +49,13 @@ export class UI {
       hudScore: $('hud-score'),
       hudBest: $('hud-best'),
       hudItems: $('hud-items'),
+      hudPhase: $('hud-phase'),
+      hudPhaseName: $('hud-phase-name'),
+      hudPhaseBar: $('hud-phase-bar'),
+      hudPhaseFill: $('hud-phase-fill'),
+      menuPhases: $('menu-phases'),
+      goPhase: $('go-phase'),
+      goTitle: $('gameover-title'),
       toast: $('toast'),
       touch: $('touch-controls'),
       btnLeft: $('btn-left'),
@@ -230,6 +238,7 @@ export class UI {
     const playing = to === STATES.PLAYING;
     const inGame = playing || to === STATES.PAUSED || to === STATES.GAME_OVER;
     this.el.hud.hidden = !inGame;
+    this.el.hudPhase.hidden = !playing;
     this.el.touch.hidden = !playing;
     document.body.classList.toggle('is-playing', playing);
     if (!playing) this.clearInput();
@@ -254,6 +263,7 @@ export class UI {
   renderMenu() {
     this.el.menuBest.textContent = this.state.best;
     this.el.menuAlbum.textContent = `${this.state.albumCount}/${this.data.items.length}`;
+    this.el.menuPhases.textContent = `${this.state.phasesDone}/${(this.data.phases || []).length}`;
   }
 
   renderCharacterSelect() {
@@ -372,6 +382,9 @@ export class UI {
     this.el.goBest.textContent = s.best;
     this.el.goItems.textContent = s.runItems;
     this.el.goRecord.hidden = !s.isNewRecord;
+    const ph = (this.data.phases || [])[this.runPhase];
+    this.el.goTitle.textContent = ph?.fallText || 'A correnteza levou!';
+    this.el.goPhase.textContent = ph ? `Fase ${this.runPhase + 1} · ${ph.name}` : '—';
 
     // Curiosidade: prioriza um item já coletado; senão, uma dica geral
     const owned = this.data.items.filter((it) => s.hasItem(it.id));
@@ -386,6 +399,24 @@ export class UI {
     if (score !== h.score) { this.el.hudScore.textContent = score; h.score = score; }
     if (best !== h.best) { this.el.hudBest.textContent = best; h.best = best; }
     if (items !== h.items) { this.el.hudItems.textContent = items; h.items = items; }
+  }
+
+  /** Faixa da fase: nome e barra de progresso até a próxima fase. */
+  updatePhase(index, progress) {
+    this.runPhase = index;
+    const h = this.lastHud;
+    const phases = this.data.phases || [];
+    if (index !== h.phase) {
+      const ph = phases[index];
+      this.el.hudPhaseName.textContent = ph ? `Fase ${index + 1}/${phases.length} · ${ph.name}` : '';
+      h.phase = index;
+    }
+    const pct = Math.round(progress * 100);
+    if (pct !== h.pct) {
+      this.el.hudPhaseFill.style.width = `${pct}%`;
+      this.el.hudPhaseBar.setAttribute('aria-valuenow', String(pct));
+      h.pct = pct;
+    }
   }
 
   setMuted(muted) {

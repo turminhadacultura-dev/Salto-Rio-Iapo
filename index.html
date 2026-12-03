@@ -37,6 +37,12 @@
       <button id="hud-pause" class="icon-btn" type="button" aria-label="Pausar jogo">⏸</button>
     </header>
 
+    <!-- Fase atual e progresso até a próxima -->
+    <div id="hud-phase" class="hud-phase" hidden>
+      <span id="hud-phase-name" class="hud-phase-name">Fase 1 · Rio Iapó</span>
+      <span class="hud-phase-bar" role="progressbar" aria-label="Progresso da fase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="hud-phase-bar"><span id="hud-phase-fill"></span></span>
+    </div>
+
     <!-- Avisos discretos (coleta, zonas, desbloqueios) -->
     <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -59,7 +65,7 @@
         <p class="kicker">Sapolândia · Sápolis · Castro (PR)</p>
         <h1 id="menu-title" class="title">Salto no<br><span>Rio Iapó</span></h1>
         <p class="subtitle">Suba o rio pulando nas plantas aquáticas e colecione a cultura dos Campos Gerais.</p>
-        <p class="best-line">Recorde: <strong id="menu-best">0</strong> · Álbum: <strong id="menu-album">0/0</strong></p>
+        <p class="best-line">Recorde: <strong id="menu-best">0</strong> · Álbum: <strong id="menu-album">0/0</strong> · Fases: <strong id="menu-phases">0/4</strong></p>
         <div class="menu-actions">
           <button id="menu-play" class="btn btn--primary" type="button">Jogar</button>
           <button id="menu-select" class="btn" type="button">Personagens</button>
@@ -74,6 +80,8 @@
             <li><span class="dot dot--lily"></span> Vitória-régia: firme. <span class="dot dot--aguape"></span> Aguapé: afunda depois de 1 salto.</li>
             <li><span class="dot dot--junco"></span> Junco: super impulso. <span class="dot dot--tronco"></span> Tronco: flutua de um lado para o outro.</li>
             <li>Pegue os itens culturais para completar o Álbum.</li>
+            <li>São 4 fases: <strong>Rio</strong> (até 800 pontos), <strong>Velha ponte de madeira</strong> (até 1900), <strong>Rua de paralelepípedos</strong> (até 3000) e <strong>Rua de terra</strong> (até 6000). Cada uma é mais difícil que a anterior. Concluir fases libera novos personagens!</li>
+            <li>Em cada fase as plataformas mudam de cara, mas funcionam igual: na ponte são <strong>tábuas</strong> (a podre quebra, a empenada impulsiona), na rua são <strong>pedras</strong> e <strong>tampas de bueiro</strong>, na terra são <strong>pedras e arbustos</strong>.</li>
           </ul>
         </details>
         <button id="menu-mute" class="icon-btn icon-btn--corner" type="button" aria-label="Desligar som" aria-pressed="false">🔊</button>
@@ -122,6 +130,7 @@
         <h2 id="gameover-title">A correnteza levou!</h2>
         <p class="score-big"><strong id="go-score">0</strong> pontos</p>
         <p id="go-record" class="record-flag" hidden>🏆 Novo recorde!</p>
+        <p class="go-detail">Chegou até: <strong id="go-phase">Fase 1</strong></p>
         <p class="go-detail">Recorde: <strong id="go-best">0</strong> · Itens nesta subida: <strong id="go-items">0</strong></p>
         <aside class="fact" aria-label="Você sabia?">
           <p class="fact-title">Você sabia?</p>

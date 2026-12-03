@@ -31,6 +31,7 @@ const DEFAULT_SAVE = {
   selected: null,
   muted: false,
   runs: 0,
+  phasesDone: 0, // quantas fases já foram concluídas (melhor marca)
 };
 
 function loadSave() {
@@ -59,6 +60,10 @@ export class GameState {
     this.score = 0;
     this.runItems = 0;
     this.isNewRecord = false;
+
+    // Saves antigos (antes das fases): o recorde já diz quais fases foram concluídas
+    const pelasFases = (data.phases || []).filter((f) => this.save.best >= (f.to ?? Infinity)).length;
+    if (pelasFases > (this.save.phasesDone || 0)) this.save.phasesDone = pelasFases;
 
     // Garante um personagem válido e liberado selecionado
     const valid = data.characters.find((c) => c.id === this.save.selected && this.isUnlocked(c));
@@ -127,6 +132,21 @@ export class GameState {
     return this.save.best;
   }
 
+  /* ---------- Fases ---------- */
+
+  /** Registra a fase n (1, 2, 3...) como concluída. Retorna personagens liberados. */
+  completePhase(n) {
+    if (n <= this.save.phasesDone) return [];
+    const before = this.unlockedIds();
+    this.save.phasesDone = n;
+    this.persist();
+    return this.newlyUnlocked(before);
+  }
+
+  get phasesDone() {
+    return this.save.phasesDone;
+  }
+
   /* ---------- Álbum ---------- */
 
   /** Registra item coletado. Retorna { isNew, unlocked: [personagens] }. */
@@ -155,6 +175,7 @@ export class GameState {
       case 'best': return this.save.best >= rule.value;
       case 'album': return this.save.album.length >= rule.value;
       case 'runs': return this.save.runs >= rule.value;
+      case 'phase': return this.save.phasesDone >= rule.value;
       default: return true;
     }
   }
@@ -165,6 +186,10 @@ export class GameState {
       case 'best': return `Faça ${rule.value} pontos`;
       case 'album': return `Colete ${rule.value} itens no Álbum`;
       case 'runs': return `Jogue ${rule.value} partidas`;
+      case 'phase': {
+        const ph = (this.data.phases || [])[rule.value - 1];
+        return `Conclua a fase ${rule.value}${ph ? ` (${ph.name})` : ''}`;
+      }
       default: return '';
     }
   }

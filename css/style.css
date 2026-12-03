@@ -110,10 +110,46 @@ body.is-playing {
 .hud .icon-btn { pointer-events: auto; }
 .hud #hud-mute { margin-left: auto; }
 
+/* ---------- Fase ---------- */
+.hud-phase {
+  position: absolute;
+  top: calc(62px + var(--safe-top));
+  left: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 34, 32, 0.78);
+  border: 1px solid var(--borda);
+  font-size: 0.78rem;
+  pointer-events: none;
+}
+
+.hud-phase-name { white-space: nowrap; font-weight: 700; }
+
+.hud-phase-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.hud-phase-bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--ambar);
+  transition: width 0.3s linear;
+}
+
 /* ---------- Toast ---------- */
 .toast {
   position: absolute;
-  top: calc(68px + var(--safe-top));
+  top: calc(94px + var(--safe-top));
   left: 50%;
   z-index: 20;
   transform: translate(-50%, -12px);

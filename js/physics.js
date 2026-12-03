@@ -90,6 +90,7 @@ function makePlatform(type, def, cx, y, extra = {}) {
     sinkT: 0,
     alive: true,
     bounceT: 0,
+    phase: 0,
     ...extra,
   };
 }
@@ -123,7 +124,8 @@ export function createWorld({ data, character, viewH, seed, isCollected = null }
     },
     maxHeight: 0,
     bonus: 0,
-    zoneIndex: 0,
+    phaseIndex: 0,
+    phasesDone: 0,
     over: false,
     itemsSinceLast: 0,
     isCollected,
@@ -137,15 +139,42 @@ export function worldScore(world) {
   return Math.floor(world.maxHeight / UNITS_PER_POINT) + world.bonus;
 }
 
+/** Progresso (0 a 1) dentro da fase atual. */
+export function phaseProgress(world) {
+  const ph = (world.data.phases || [])[world.phaseIndex];
+  if (!ph) return 0;
+  const to = ph.to ?? ph.from + 1500;
+  return clamp((worldScore(world) - ph.from) / Math.max(1, to - ph.from), 0, 1);
+}
+
 export function heightPoints(world) {
   return Math.floor(world.maxHeight / UNITS_PER_POINT);
 }
 
 /* ---------- Gerador justo ---------- */
 
-function difficulty(heightUnits) {
-  // 0 no início → 1 por volta de 1000 pontos de altura
-  return clamp(heightUnits / 10000, 0, 1);
+/** Fase (índice) para uma pontuação. */
+export function phaseIndexFor(phases, points) {
+  let i = 0;
+  while (i + 1 < phases.length && points >= phases[i + 1].from) i++;
+  return i;
+}
+
+/**
+ * Nível de dificuldade (0 a 1) e escala das plataformas numa certa altura.
+ * Cada fase tem "difficulty": [início, fim]; sobe aos poucos dentro da fase.
+ * A pontuação estimada naquela altura inclui os bônus já coletados.
+ */
+function levelAt(world, heightUnits) {
+  const phases = world.data.phases || [];
+  const pts = heightUnits / UNITS_PER_POINT + world.bonus;
+  if (!phases.length) return { d: clamp(heightUnits / 10000, 0, 1), scale: 1, phase: 0 };
+  const idx = phaseIndexFor(phases, pts);
+  const ph = phases[idx];
+  const span = Math.max(1, (ph.to ?? ph.from + 1500) - ph.from);
+  const t = clamp((pts - ph.from) / span, 0, 1);
+  const [d0, d1] = ph.difficulty || [0, 1];
+  return { d: clamp(lerp(d0, d1, t), 0, 1), scale: ph.platformScale ?? 1, phase: idx };
 }
 
 function pickType(rng, d, prev) {
@@ -170,7 +199,7 @@ function pickType(rng, d, prev) {
 function spawnChainPlatform(world) {
   const { rng, phys, defs } = world;
   const prev = world.lastChain;
-  const d = difficulty(-prev.y);
+  const { d, scale, phase } = levelAt(world, -prev.y);
   const maxH = phys.maxJumpHeight;
 
   const minGap = maxH * lerp(0.3, 0.42, d);
@@ -184,7 +213,8 @@ function spawnChainPlatform(world) {
   const reachFor = (a) => maxHorizontalReach(phys, dy) - a - prev.amp;
   let reach = reachFor(amp);
 
-  let half = def.width / 2 + amp + EDGE_MARGIN;
+  let width = def.width * scale;
+  let half = width / 2 + amp + EDGE_MARGIN;
   let lo = Math.max(half, prev.baseX - reach);
   let hi = Math.min(WORLD_WIDTH - half, prev.baseX + reach);
 
@@ -194,7 +224,8 @@ function spawnChainPlatform(world) {
     def = defs[type];
     amp = 0;
     reach = reachFor(0);
-    half = def.width / 2 + EDGE_MARGIN;
+    width = def.width * scale;
+    half = width / 2 + EDGE_MARGIN;
     lo = Math.max(half, prev.baseX - reach);
     hi = Math.min(WORLD_WIDTH - half, prev.baseX + reach);
     if (lo > hi) { lo = hi = clamp(prev.baseX, half, WORLD_WIDTH - half); }
@@ -203,6 +234,8 @@ function spawnChainPlatform(world) {
   const cx = lerp(lo, hi, rng());
   const p = makePlatform(type, def, cx, prev.y - dy, {
     chain: true,
+    w: width,
+    phase, // fase em que nasceu: define a aparência (tábua, pedra, arbusto...)
     amp,
     moveSpeed: type === 'tronco' ? def.speed * lerp(0.8, 1.4, d) : 0,
     dir: rng() < 0.5 ? -1 : 1,
@@ -217,12 +250,13 @@ function spawnChainPlatform(world) {
 /** Plataformas extras (fora do caminho garantido) — enfeite e escolha. */
 function maybeSpawnDecoy(world, below, above) {
   const { rng, defs } = world;
-  const d = difficulty(-above.y);
+  const { d, scale, phase } = levelAt(world, -above.y);
   if (rng() > 0.35 - 0.1 * d) return;
   const type = rng() < 0.45 + 0.2 * d ? 'aguape' : 'vitoria-regia';
   const def = defs[type];
   const y = lerp(below.y, above.y, 0.35 + rng() * 0.3);
-  const half = def.width / 2 + EDGE_MARGIN;
+  const width = def.width * scale;
+  const half = width / 2 + EDGE_MARGIN;
   // Lado oposto das plataformas vizinhas para não sobrepor
   const avoid = (below.baseX + above.baseX) / 2;
   // Justiça: quem pousar na extra ainda precisa alcançar a próxima do caminho
@@ -232,7 +266,7 @@ function maybeSpawnDecoy(world, below, above) {
       ? lerp(WORLD_WIDTH / 2 + 30, WORLD_WIDTH - half, rng())
       : lerp(half, WORLD_WIDTH / 2 - 30, rng());
     if (wrapDistance(cx, above.baseX) <= reach) {
-      world.platforms.push(makePlatform(type, def, cx, y, { chain: false }));
+      world.platforms.push(makePlatform(type, def, cx, y, { chain: false, w: width, phase }));
       return;
     }
   }
@@ -381,11 +415,16 @@ function updateCamera(world, events) {
   const height = -pl.y;
   if (height > world.maxHeight) world.maxHeight = height;
 
-  const zones = world.data.zones || [];
-  const pts = heightPoints(world);
-  while (world.zoneIndex + 1 < zones.length && pts >= zones[world.zoneIndex + 1].from) {
-    world.zoneIndex += 1;
-    events.push({ type: 'zone', zone: zones[world.zoneIndex] });
+  // Fases: muda ao atingir "from" da próxima; conclui ao atingir "to"
+  const phases = world.data.phases || [];
+  const pts = worldScore(world);
+  while (world.phasesDone < phases.length && pts >= (phases[world.phasesDone].to ?? Infinity)) {
+    world.phasesDone += 1;
+    events.push({ type: 'phaseComplete', index: world.phasesDone - 1, phase: phases[world.phasesDone - 1] });
+  }
+  while (world.phaseIndex + 1 < phases.length && pts >= phases[world.phaseIndex + 1].from) {
+    world.phaseIndex += 1;
+    events.push({ type: 'phase', index: world.phaseIndex, phase: phases[world.phaseIndex] });
   }
 
   if (pl.y - world.cameraY > world.viewH + PLAYER_H) {
@@ -396,7 +435,7 @@ function updateCamera(world, events) {
 
 /**
  * Avança a simulação dt segundos (com sub-passos fixos para colisão estável).
- * Retorna a lista de eventos ocorridos (jump, spring, break, collect, zone, fall).
+ * Retorna a lista de eventos ocorridos (jump, spring, break, collect, phase, phaseComplete, fall).
  */
 export function stepWorld(world, dt, input) {
   const events = [];

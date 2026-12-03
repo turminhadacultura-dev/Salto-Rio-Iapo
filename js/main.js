@@ -4,7 +4,7 @@
  */
 
 import { GameState, STATES } from './state.js';
-import { createWorld, stepWorld, worldScore, GameLoop } from './physics.js';
+import { createWorld, stepWorld, worldScore, phaseProgress, GameLoop } from './physics.js';
 import { Renderer } from './renderer.js';
 import { AudioFX } from './audio.js';
 import { UI, escapeHtml } from './ui.js';
@@ -35,6 +35,9 @@ function preloadSprites(data, renderer) {
     ...data.items.filter((i) => i.sprite).map((i) => [`item:${i.id}`, i.sprite]),
     ...Object.entries(data.platforms).filter(([, p]) => p.sprite).map(([k, p]) => [`platform:${k}`, p.sprite]),
     ...Object.entries(data.backgrounds || {}).map(([k, src]) => [`bg:${k}`, src]),
+    // Plataformas próprias de cada fase (tábuas, pedras, arbustos...)
+    ...(data.phases || []).flatMap((ph, i) => Object.entries(ph.platforms || {})
+      .filter(([, sk]) => sk.sprite).map(([tipo, sk]) => [`platform:${i}:${tipo}`, sk.sprite])),
   ];
   for (const [key, src] of jobs) {
     loadImage(src).then((img) => renderer.setSprite(key, img));
@@ -168,10 +171,17 @@ async function init() {
       case 'jump': audio.jump(); break;
       case 'spring': audio.spring(); break;
       case 'break': audio.breakLeaf(); break;
-      case 'zone':
+      case 'phase':
         audio.zone();
-        ui.toast(`📍 ${escapeHtml(e.zone.name)}`);
+        ui.toast(`🏁 <strong>Fase ${e.index + 1}: ${escapeHtml(e.phase.name)}</strong> — agora fica mais difícil!`, 3200);
         break;
+      case 'phaseComplete': {
+        const unlocked = state.completePhase(e.index + 1);
+        const total = (data.phases || []).length;
+        if (e.index + 1 === total) ui.toast('🏆 <strong>Todas as fases concluídas!</strong> Continue subindo!', 3200);
+        announceUnlocks(unlocked);
+        break;
+      }
       case 'collect': {
         audio.collect();
         const { isNew, unlocked } = state.collect(e.item.id);
@@ -197,6 +207,7 @@ async function init() {
       const events = stepWorld(world, dt, ui.input);
       if (!world.over) state.setScore(worldScore(world));
       ui.updateHud(state.score, Math.max(state.best, state.score), state.runItems);
+      ui.updatePhase(world.phaseIndex, phaseProgress(world));
       for (const e of events) handleEvent(e);
     }
     // Pausado/fim de jogo: o mundo fica congelado ao fundo

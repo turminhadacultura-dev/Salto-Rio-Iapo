@@ -2,7 +2,6 @@
   "version": 1,
   "useSprites": true,
   "spriteSize": 56,
-
   "characters": [
     {
       "id": "cris",
@@ -10,9 +9,22 @@
       "nickname": "Equilíbrio de Sápolis",
       "description": "Conhece cada curva do Iapó. Pulo e controle na medida certa.",
       "sprite": "assets/sprites/chars/cris.webp",
-      "physics": { "jump": 1.0, "gravity": 1.0, "speed": 1.0, "control": 1.0 },
-      "visual": { "shape": "sapo", "body": "#3fae5a", "belly": "#d9f2b4", "accent": "#d62839", "accessory": "bandana" },
-      "unlock": { "type": "free" }
+      "physics": {
+        "jump": 1.0,
+        "gravity": 1.0,
+        "speed": 1.0,
+        "control": 1.0
+      },
+      "visual": {
+        "shape": "sapo",
+        "body": "#3fae5a",
+        "belly": "#d9f2b4",
+        "accent": "#d62839",
+        "accessory": "bandana"
+      },
+      "unlock": {
+        "type": "free"
+      }
     },
     {
       "id": "capy",
@@ -20,9 +32,22 @@
       "nickname": "Capivara do Iapó",
       "description": "Flutua mais devagar na descida e muda de direção com facilidade.",
       "sprite": "assets/sprites/chars/capy.webp",
-      "physics": { "jump": 0.94, "gravity": 0.88, "speed": 0.95, "control": 1.15 },
-      "visual": { "shape": "capivara", "body": "#9c6b3f", "belly": "#c89a6a", "accent": "#4a2f1a", "accessory": "nenhum" },
-      "unlock": { "type": "free" }
+      "physics": {
+        "jump": 0.94,
+        "gravity": 0.88,
+        "speed": 0.95,
+        "control": 1.15
+      },
+      "visual": {
+        "shape": "capivara",
+        "body": "#9c6b3f",
+        "belly": "#c89a6a",
+        "accent": "#4a2f1a",
+        "accessory": "nenhum"
+      },
+      "unlock": {
+        "type": "free"
+      }
     },
     {
       "id": "seo-nene",
@@ -30,9 +55,23 @@
       "nickname": "Veterano das tropas",
       "description": "Pulo forte de quem já subiu muita serra, mas anda sem pressa.",
       "sprite": "assets/sprites/chars/seo-nene.webp",
-      "physics": { "jump": 1.05, "gravity": 1.0, "speed": 0.9, "control": 0.9 },
-      "visual": { "shape": "sapo", "body": "#5b8c3a", "belly": "#e6e2b0", "accent": "#e3c16f", "accessory": "chapeu-palha" },
-      "unlock": { "type": "best", "value": 300 }
+      "physics": {
+        "jump": 1.05,
+        "gravity": 1.0,
+        "speed": 0.9,
+        "control": 0.9
+      },
+      "visual": {
+        "shape": "sapo",
+        "body": "#5b8c3a",
+        "belly": "#e6e2b0",
+        "accent": "#e3c16f",
+        "accessory": "chapeu-palha"
+      },
+      "unlock": {
+        "type": "phase",
+        "value": 1
+      }
     },
     {
       "id": "senhor-jonas",
@@ -40,9 +79,23 @@
       "nickname": "Contador de histórias",
       "description": "Pula um pouco menos, porém tem o melhor controle no ar.",
       "sprite": "assets/sprites/chars/senhor-jonas.webp",
-      "physics": { "jump": 0.97, "gravity": 0.98, "speed": 1.0, "control": 1.3 },
-      "visual": { "shape": "sapo", "body": "#2f7d6d", "belly": "#cfe8de", "accent": "#f0f0f0", "accessory": "oculos" },
-      "unlock": { "type": "album", "value": 3 }
+      "physics": {
+        "jump": 0.97,
+        "gravity": 0.98,
+        "speed": 1.0,
+        "control": 1.3
+      },
+      "visual": {
+        "shape": "sapo",
+        "body": "#2f7d6d",
+        "belly": "#cfe8de",
+        "accent": "#f0f0f0",
+        "accessory": "oculos"
+      },
+      "unlock": {
+        "type": "phase",
+        "value": 2
+      }
     },
     {
       "id": "dito",
@@ -50,9 +103,23 @@
       "nickname": "\"Super\"",
       "description": "O salto mais alto de Sapolândia, mas é mais pesado na queda.",
       "sprite": "assets/sprites/chars/dito-super.webp",
-      "physics": { "jump": 1.1, "gravity": 1.1, "speed": 1.05, "control": 0.95 },
-      "visual": { "shape": "sapo", "body": "#2e8bc0", "belly": "#d8eefa", "accent": "#e63946", "accessory": "capa" },
-      "unlock": { "type": "best", "value": 800 }
+      "physics": {
+        "jump": 1.1,
+        "gravity": 1.1,
+        "speed": 1.05,
+        "control": 0.95
+      },
+      "visual": {
+        "shape": "sapo",
+        "body": "#2e8bc0",
+        "belly": "#d8eefa",
+        "accent": "#e63946",
+        "accessory": "capa"
+      },
+      "unlock": {
+        "type": "phase",
+        "value": 3
+      }
     },
     {
       "id": "dunkenfield-jones",
@@ -60,12 +127,25 @@
       "nickname": "Explorador do Guartelá",
       "description": "O mais veloz para os lados. Ideal para alcançar itens distantes.",
       "sprite": "assets/sprites/chars/dunkenfield-jones.webp",
-      "physics": { "jump": 0.98, "gravity": 1.0, "speed": 1.15, "control": 1.05 },
-      "visual": { "shape": "sapo", "body": "#7a9a3a", "belly": "#efe3c2", "accent": "#7b4a21", "accessory": "fedora" },
-      "unlock": { "type": "album", "value": 6 }
+      "physics": {
+        "jump": 0.98,
+        "gravity": 1.0,
+        "speed": 1.15,
+        "control": 1.05
+      },
+      "visual": {
+        "shape": "sapo",
+        "body": "#7a9a3a",
+        "belly": "#efe3c2",
+        "accent": "#7b4a21",
+        "accessory": "fedora"
+      },
+      "unlock": {
+        "type": "phase",
+        "value": 4
+      }
     }
   ],
-
   "platforms": {
     "vitoria-regia": {
       "name": "Vitória-régia",
@@ -73,7 +153,11 @@
       "behavior": "stable",
       "width": 80,
       "height": 16,
-      "colors": { "main": "#3fa34d", "edge": "#2a7a36", "vein": "#7cc97f" }
+      "colors": {
+        "main": "#3fa34d",
+        "edge": "#2a7a36",
+        "vein": "#7cc97f"
+      }
     },
     "aguape": {
       "name": "Folha de aguapé",
@@ -81,7 +165,11 @@
       "behavior": "fragile",
       "width": 70,
       "height": 14,
-      "colors": { "main": "#a3d977", "edge": "#6aa548", "flower": "#b48ee0" }
+      "colors": {
+        "main": "#a3d977",
+        "edge": "#6aa548",
+        "flower": "#b48ee0"
+      }
     },
     "junco": {
       "name": "Junco elástico",
@@ -90,7 +178,11 @@
       "width": 48,
       "height": 18,
       "springFactor": 1.55,
-      "colors": { "main": "#d9b44a", "edge": "#8a6d1f", "tip": "#5c3d17" }
+      "colors": {
+        "main": "#d9b44a",
+        "edge": "#8a6d1f",
+        "tip": "#5c3d17"
+      }
     },
     "tronco": {
       "name": "Tronco flutuante",
@@ -100,10 +192,13 @@
       "height": 18,
       "amplitude": 60,
       "speed": 55,
-      "colors": { "main": "#8b5a2b", "edge": "#5b3a1a", "ring": "#c08a55" }
+      "colors": {
+        "main": "#8b5a2b",
+        "edge": "#5b3a1a",
+        "ring": "#c08a55"
+      }
     }
   },
-
   "items": [
     {
       "id": "chapeu-tropeiro",
@@ -178,21 +273,160 @@
       "curiosity": "As águas do Rio Iapó esculpiram o Cânion do Guartelá, um dos maiores do Brasil, com cachoeiras e pinturas rupestres."
     }
   ],
-
   "backgrounds": {
     "rio": "assets/sprites/bg/rio-iapo-tile.webp",
-    "campos": "assets/sprites/bg/campos-araucarias-tile.webp",
-    "cidade": "assets/sprites/bg/horizonte-cidade-tile.webp"
+    "ponte": "assets/sprites/bg/velha-ponte-tile.webp",
+    "pedrinhas": "assets/sprites/bg/rua-paralelepipedos-tile.webp",
+    "terra": "assets/sprites/bg/rua-terra-tile.webp"
   },
-
-  "zones": [
-    { "from": 0, "name": "Ponte do Rio Iapó", "water": ["#1d7a82", "#0f5a60"], "bank": "#3f7d3a", "background": "rio" },
-    { "from": 150, "name": "Margem das Araucárias", "water": ["#1a6f78", "#0d4f57"], "bank": "#356d34", "background": "rio" },
-    { "from": 400, "name": "Campos Gerais", "water": ["#22707a", "#105058"], "bank": "#6c8c3c", "background": "rio" },
-    { "from": 800, "name": "Rumo ao Cânion do Guartelá", "water": ["#1c5f6b", "#0b3f48"], "bank": "#8a6a44", "background": "rio" },
-    { "from": 1400, "name": "Nascentes de Sápolis", "water": ["#26577a", "#132f4f"], "bank": "#4b5d7a", "background": "rio" }
+  "phases": [
+    {
+      "id": 1,
+      "name": "Rio Iapó",
+      "from": 0,
+      "to": 800,
+      "background": "rio",
+      "fallText": "A correnteza levou!",
+      "difficulty": [
+        0.0,
+        0.35
+      ],
+      "platformScale": 1.0,
+      "colors": {
+        "base": [
+          "#1d7a82",
+          "#0f5a60"
+        ],
+        "side": "#3f7d3a"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Velha ponte de madeira",
+      "from": 800,
+      "to": 1900,
+      "background": "ponte",
+      "fallText": "Caiu por um buraco da velha ponte!",
+      "difficulty": [
+        0.35,
+        0.6
+      ],
+      "platformScale": 0.95,
+      "colors": {
+        "base": [
+          "#0d4a52",
+          "#08343a"
+        ],
+        "side": "#4a2d14"
+      },
+      "platforms": {
+        "vitoria-regia": {
+          "name": "Tábua",
+          "style": "tabua",
+          "sprite": "assets/sprites/platforms/ponte-tabua.webp"
+        },
+        "aguape": {
+          "name": "Tábua podre e lascada",
+          "style": "tabua-podre",
+          "sprite": "assets/sprites/platforms/ponte-tabua-podre.webp"
+        },
+        "junco": {
+          "name": "Tábua empenada",
+          "style": "tabua-empenada",
+          "sprite": "assets/sprites/platforms/ponte-tabua-empenada.webp"
+        },
+        "tronco": {
+          "name": "Tábua solta deslizando",
+          "style": "tabua-solta",
+          "sprite": "assets/sprites/platforms/ponte-tabua-solta.webp"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "Rua de paralelepípedos",
+      "from": 1900,
+      "to": 3000,
+      "background": "pedrinhas",
+      "fallText": "Escorregou nos paralelepípedos!",
+      "difficulty": [
+        0.6,
+        0.85
+      ],
+      "platformScale": 0.9,
+      "colors": {
+        "base": [
+          "#6d6a66",
+          "#4f4c49"
+        ],
+        "side": "#b9b4a8"
+      },
+      "platforms": {
+        "vitoria-regia": {
+          "name": "Pedra grande",
+          "style": "pedra",
+          "sprite": "assets/sprites/platforms/rua-pedra.webp"
+        },
+        "aguape": {
+          "name": "Pedra rachada",
+          "style": "pedra-rachada",
+          "sprite": "assets/sprites/platforms/rua-pedra-rachada.webp"
+        },
+        "junco": {
+          "name": "Tampa de bueiro",
+          "style": "bueiro",
+          "sprite": "assets/sprites/platforms/rua-bueiro.webp"
+        },
+        "tronco": {
+          "name": "Pedra rolando",
+          "style": "pedra-rolando",
+          "sprite": "assets/sprites/platforms/rua-pedra-rolando.webp"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "name": "Rua de terra",
+      "from": 3000,
+      "to": 6000,
+      "background": "terra",
+      "fallText": "Atolou na rua de terra!",
+      "difficulty": [
+        0.85,
+        1.0
+      ],
+      "platformScale": 0.85,
+      "colors": {
+        "base": [
+          "#9a6a3c",
+          "#7a5230"
+        ],
+        "side": "#6c8c3c"
+      },
+      "platforms": {
+        "vitoria-regia": {
+          "name": "Pedra",
+          "style": "rocha",
+          "sprite": "assets/sprites/platforms/terra-pedra.webp"
+        },
+        "aguape": {
+          "name": "Moita seca",
+          "style": "moita-seca",
+          "sprite": "assets/sprites/platforms/terra-moita-seca.webp"
+        },
+        "junco": {
+          "name": "Arbusto",
+          "style": "arbusto",
+          "sprite": "assets/sprites/platforms/terra-arbusto.webp"
+        },
+        "tronco": {
+          "name": "Tronco rolando",
+          "style": "tronco-rolando",
+          "sprite": "assets/sprites/platforms/terra-tronco-rolando.webp"
+        }
+      }
+    }
   ],
-
   "tips": [
     "O Rio Iapó corta a cidade de Castro e deságua no Rio Tibagi.",
     "Capivaras são os maiores roedores do mundo e adoram as margens dos rios.",
