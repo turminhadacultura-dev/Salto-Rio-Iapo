@@ -287,6 +287,13 @@
       "to": 800,
       "background": "rio-iapo-tile",
       "look": "rio",
+      "ambient": [
+        "peixes",
+        "folhas",
+        "libelulas",
+        "capim",
+        "nuvens"
+      ],
       "fallText": "A correnteza levou!",
       "difficulty": [
         0.0,
@@ -308,6 +315,11 @@
       "to": 1900,
       "background": "velha-ponte-tile",
       "look": "ponte",
+      "ambient": [
+        "folhas",
+        "passaros",
+        "nuvens"
+      ],
       "fallText": "Caiu por um buraco da velha ponte!",
       "difficulty": [
         0.35,
@@ -351,6 +363,12 @@
       "to": 3000,
       "background": "rua-paralelepipedos-tile",
       "look": "pedrinhas",
+      "ambient": [
+        "folhas",
+        "borboletas",
+        "passaros",
+        "nuvens"
+      ],
       "fallText": "Escorregou nos paralelepípedos!",
       "difficulty": [
         0.567,
@@ -394,6 +412,12 @@
       "to": 6000,
       "background": "rua-terra-tile",
       "look": "terra",
+      "ambient": [
+        "poeira",
+        "capim",
+        "borboletas",
+        "nuvens"
+      ],
       "fallText": "Atolou na rua de terra!",
       "difficulty": [
         0.783,

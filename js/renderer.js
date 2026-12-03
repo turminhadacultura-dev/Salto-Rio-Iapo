@@ -7,6 +7,18 @@
 import { WORLD_WIDTH, PLAYER_W, PLAYER_H } from './physics.js';
 
 const BANK_W = 20;
+const FLOW = 28; // velocidade da correnteza (px/s)
+
+/** Animação do fundo quando o .txt da fase não diz nada (mesma lista do conteudo_texto.py). */
+const AMBIENTE_PADRAO = {
+  rio: ['peixes', 'folhas', 'libelulas', 'capim', 'nuvens'],
+  ponte: ['folhas', 'passaros', 'nuvens'],
+  pedrinhas: ['folhas', 'borboletas', 'passaros', 'nuvens'],
+  terra: ['poeira', 'capim', 'borboletas', 'nuvens'],
+};
+// Camada de cada efeito: 'chao' fica embaixo das plataformas; 'ar' passa por cima de tudo.
+const AMBIENTE_CHAO = ['peixes', 'folhas', 'poeira', 'capim'];
+const AMBIENTE_AR = ['libelulas', 'borboletas', 'passaros', 'nuvens'];
 
 /** Hash determinístico (0..1) para posicionar elementos do cenário. */
 function hash(n) {
@@ -135,6 +147,15 @@ export class Renderer {
       ctx.restore();
     }
 
+    // animação do fundo que passa POR CIMA (libélulas, borboletas, pássaros, sombra de nuvem)
+    if (this.fadeT > 0) {
+      ctx.globalAlpha = this.fadeT;
+      this.drawAmbient(camY, this.phaseAt(this.phasePrev), AMBIENTE_AR);
+      ctx.globalAlpha = 1 - this.fadeT;
+    }
+    this.drawAmbient(camY, this.phaseAt(this.phaseShown), AMBIENTE_AR);
+    ctx.globalAlpha = 1;
+
     this.drawCurrentFoam();
   }
 
@@ -147,6 +168,8 @@ export class Renderer {
       look: ph.look || ph.background || 'rio',
       base: ph.colors?.base || ['#1d7a82', '#0f5a60'],
       side: ph.colors?.side || '#3f7d3a',
+      // efeitos animados por cima do fundo (do .txt da fase: "Animação do fundo")
+      ambient: Array.isArray(ph.ambient) ? ph.ambient : (AMBIENTE_PADRAO[ph.look || 'rio'] || []),
     };
   }
 
@@ -161,23 +184,300 @@ export class Renderer {
       const tw = WORLD_WIDTH;
       const th = (tile.height / tile.width) * tw;
       // Rio corre (correnteza); os outros cenários são "chão" e andam com a câmera
-      const flowT = ph.look === 'rio' && !this.reducedMotion ? this.time * 28 : 0;
+      const flowT = ph.look === 'rio' && !this.reducedMotion ? this.time * FLOW : 0;
       const fator = ph.look === 'rio' ? 0.5 : 1;
       const offset = ((-(camY * fator) + flowT) % th + th) % th;
       for (let y = offset - th; y < H; y += th) ctx.drawImage(tile, 0, y, tw, th + 0.5);
-      return;
+    } else {
+      switch (ph.look) {
+        case 'ponte':
+        case 'pedrinhas':
+        case 'terra':
+          this.drawTiled(camY, ph);
+          if (ph.look === 'terra') this.drawTrees(camY);
+          break;
+        default:
+          this.drawRiver(camY, ph);
+          this.drawBanks(camY, ph);
+      }
     }
-    switch (ph.look) {
-      case 'ponte':
-      case 'pedrinhas':
-      case 'terra':
-        this.drawTiled(camY, ph);
-        if (ph.look === 'terra') this.drawTrees(camY);
-        break;
-      default:
-        this.drawRiver(camY, ph);
-        this.drawBanks(camY, ph);
+    this.drawAmbient(camY, ph, AMBIENTE_CHAO);
+  }
+
+  /* ---------- Animação do fundo (vale para o desenho provisório e para as imagens da pasta fundos) ---------- */
+
+  /**
+   * Desenha os efeitos animados da fase que estão em `camada`.
+   * Tudo é calculado a partir do tempo e da câmera (sem guardar estado), então
+   * funciona igual na troca de fase e não pesa no celular.
+   */
+  drawAmbient(camY, ph, camada) {
+    if (this.reducedMotion) return; // quem pediu menos movimento no aparelho fica sem animação de fundo
+    const lista = ph.ambient || [];
+    const rio = ph.look === 'rio';
+    for (const ef of camada) {
+      if (!lista.includes(ef)) continue;
+      switch (ef) {
+        case 'peixes': this.ambPeixes(camY, rio); break;
+        case 'folhas': this.ambFolhas(camY, rio); break;
+        case 'poeira': this.ambPoeira(camY); break;
+        case 'capim': this.ambCapim(camY, rio); break;
+        case 'libelulas': this.ambVoadores(camY, 'libelula'); break;
+        case 'borboletas': this.ambVoadores(camY, 'borboleta'); break;
+        case 'passaros': this.ambPassaros(); break;
+        case 'nuvens': this.ambNuvens(camY); break;
+        default: break;
+      }
     }
+  }
+
+  /**
+   * Percorre as "vagas" de um efeito que estão na tela.
+   * Cada vaga i fica na altura Y = i*cell + sorteio; na tela aparece em
+   * Y - camY*fator + tempo*vel (fator 1 = anda com o chão; 0,5 = água do rio).
+   */
+  eachSlot(camY, cell, fator, vel, semente, cb) {
+    const H = this.viewH;
+    const base = camY * fator - this.time * vel;
+    const first = Math.floor((base - cell) / cell) - 1;
+    const last = Math.ceil((base + H + cell) / cell) + 1;
+    for (let i = first; i <= last; i++) {
+      const s = i * 13.7 + semente;
+      const y = i * cell + hash(s) * cell - base;
+      if (y < -80 || y > H + 80) continue;
+      cb(i, s, y);
+    }
+  }
+
+  /** Peixinhos (lambaris) nadando rio acima, vistos de cima, por baixo da água. */
+  ambPeixes(camY, rio) {
+    if (!rio) return;
+    const ctx = this.ctx;
+    const t = this.time;
+    // nadam contra a correnteza: sobem devagar na tela
+    this.eachSlot(camY, 150, 0.5, FLOW - 46, 11, (i, s, y) => {
+      if (hash(s + 1) < 0.35) return;
+      const larg = WORLD_WIDTH - BANK_W * 2 - 40;
+      const x = BANK_W + 20 + hash(s + 2) * larg + Math.sin(t * 0.7 + s) * 24;
+      const tam = 11 + hash(s + 3) * 8;
+      const ang = Math.sin(t * 0.7 + s) * 0.35; // vira um pouco quando desvia
+      const rabo = Math.sin(t * 9 + s) * 0.45;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(ang);
+      ctx.fillStyle = hash(s + 4) < 0.3 ? 'rgba(225, 205, 150, 0.42)' : 'rgba(6, 34, 38, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, tam * 0.32, tam, 0, 0, Math.PI * 2); // corpo (cabeça para cima)
+      ctx.fill();
+      ctx.save();
+      ctx.translate(0, tam * 0.9);
+      ctx.rotate(rabo);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-tam * 0.4, tam * 0.6);
+      ctx.lineTo(tam * 0.4, tam * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+    });
+  }
+
+  /** Folhas: no rio descem boiando com a correnteza; no chão o vento as leva de lado, girando. */
+  ambFolhas(camY, rio) {
+    const ctx = this.ctx;
+    const t = this.time;
+    const W = WORLD_WIDTH;
+    const cores = rio ? ['#6f9a3a', '#c9a23a', '#8b5a2b'] : ['#c98b2c', '#a0522d', '#d8b04a', '#7a8f3a'];
+    this.eachSlot(camY, rio ? 120 : 170, rio ? 0.5 : 1, rio ? FLOW + 8 : 0, 37, (i, s, y) => {
+      if (hash(s + 1) < 0.45) return;
+      let x;
+      let yy = y;
+      if (rio) {
+        x = BANK_W + 14 + hash(s + 2) * (W - BANK_W * 2 - 28) + Math.sin(t * 0.9 + s) * 10;
+      } else {
+        // rajada de vento atravessando a tela da esquerda para a direita
+        const v = 22 + hash(s + 5) * 26;
+        x = ((hash(s + 2) * (W + 60) + t * v) % (W + 60)) - 30;
+        yy = y + Math.sin(t * 2.2 + s) * 6;
+      }
+      const giro = t * (rio ? 0.6 : 3.2) * (hash(s + 6) < 0.5 ? -1 : 1) + s;
+      const tam = 6.5 + hash(s + 3) * 3.5;
+      ctx.save();
+      ctx.translate(x, yy);
+      ctx.rotate(giro);
+      ctx.fillStyle = cores[Math.floor(hash(s + 4) * cores.length)];
+      ctx.beginPath();
+      ctx.moveTo(0, -tam);
+      ctx.quadraticCurveTo(tam * 0.8, 0, 0, tam);
+      ctx.quadraticCurveTo(-tam * 0.8, 0, 0, -tam);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(40, 25, 10, 0.45)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(0, -tam); ctx.lineTo(0, tam); ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  /** Poeira que o vento levanta da rua de terra. */
+  ambPoeira(camY) {
+    const ctx = this.ctx;
+    const t = this.time;
+    this.eachSlot(camY, 230, 1, 0, 71, (i, s, y) => {
+      if (hash(s + 1) < 0.4) return;
+      const dur = 3.5 + hash(s + 2) * 2.5;
+      const p = ((t + hash(s + 3) * dur) % dur) / dur; // 0 → 1 a cada rajada
+      const x0 = 30 + hash(s + 4) * (WORLD_WIDTH - 160);
+      const a = Math.sin(p * Math.PI) * 0.22;
+      ctx.fillStyle = `rgba(214, 180, 130, ${a.toFixed(3)})`;
+      for (let k = 0; k < 4; k++) {
+        const r = 4 + p * (10 + k * 3);
+        ctx.beginPath();
+        ctx.arc(x0 + p * 110 + k * 9, y - k * 4 - p * 6, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  /** Tufos de capim nas margens, balançando com o vento. */
+  ambCapim(camY, rio) {
+    const ctx = this.ctx;
+    const t = this.time;
+    const W = WORLD_WIDTH;
+    const borda = rio ? BANK_W : 22;
+    ctx.lineCap = 'round';
+    this.eachSlot(camY, 46, 1, 0, 97, (i, s, y) => {
+      for (const lado of [0, 1]) {
+        const ss = s + lado * 5.5;
+        if (hash(ss + 1) < 0.3) continue;
+        const x = lado ? W - 2 - hash(ss + 2) * (borda - 4) : 2 + hash(ss + 2) * (borda - 4);
+        const dir = lado ? -1 : 1; // inclina para dentro da tela
+        const balanco = Math.sin(t * 1.8 + ss * 0.7) * 0.35 + Math.sin(t * 3.1 + ss) * 0.1;
+        ctx.strokeStyle = hash(ss + 3) < 0.5 ? '#6f9e3e' : '#8fb85a';
+        ctx.lineWidth = 1.6;
+        for (let k = -1; k <= 1; k++) {
+          const alt = 10 + hash(ss + 4 + k) * 8;
+          const ang = dir * (0.5 + k * 0.35) + balanco;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + Math.sin(ang) * alt * 0.5, y - alt * 0.6,
+            x + Math.sin(ang) * alt, y - Math.cos(ang) * alt);
+          ctx.stroke();
+        }
+      }
+    });
+  }
+
+  /** Libélulas e borboletas: voam passeando por cima do cenário. */
+  ambVoadores(camY, tipo) {
+    const ctx = this.ctx;
+    const t = this.time;
+    const W = WORLD_WIDTH;
+    const libelula = tipo === 'libelula';
+    this.eachSlot(camY, libelula ? 280 : 320, 1, 0, libelula ? 131 : 173, (i, s, y) => {
+      if (hash(s + 1) < 0.5) return;
+      const cx = 50 + hash(s + 2) * (W - 100);
+      // passeio em "oito", cada um no seu ritmo
+      const a = 0.5 + hash(s + 3) * 0.4;
+      const x = cx + Math.sin(t * a + s) * 70 + Math.sin(t * a * 2.3) * 14;
+      const yy = y + Math.sin(t * a * 1.6 + s) * 40;
+      const dx = Math.cos(t * a + s) * 70 * a; // direção do voo
+      const dy = Math.cos(t * a * 1.6 + s) * 64 * a;
+      ctx.save();
+      ctx.translate(x, yy);
+      if (libelula) {
+        ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+        const bate = 0.55 + Math.abs(Math.sin(t * 38 + s)) * 0.45;
+        ctx.fillStyle = 'rgba(225, 245, 255, 0.55)';
+        for (const [wy, wl] of [[-2, 9], [2, 8]]) {
+          for (const lado of [-1, 1]) {
+            ctx.beginPath();
+            ctx.ellipse(lado * wl * 0.55 * bate, wy, wl * 0.6 * bate, 1.8, lado * 0.15, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.strokeStyle = hash(s + 4) < 0.5 ? '#1f6fb2' : '#2a9d6f';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 9); ctx.stroke();
+      } else {
+        ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+        const abre = 0.25 + Math.abs(Math.sin(t * 11 + s)) * 0.75; // asas batendo
+        const cores = ['#f2c230', '#f08a24', '#ffffff', '#7fb3e6'];
+        ctx.fillStyle = cores[Math.floor(hash(s + 4) * cores.length)];
+        for (const lado of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(lado * 4 * abre, -2, 4.5 * abre, 4.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(lado * 3 * abre, 3, 3 * abre, 3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#3a2a1a';
+        ctx.fillRect(-0.8, -5, 1.6, 10);
+      }
+      ctx.restore();
+    });
+  }
+
+  /** De vez em quando um bando de andorinhas cruza a tela (com a sombra no chão). */
+  ambPassaros() {
+    const ctx = this.ctx;
+    const t = this.time;
+    const W = WORLD_WIDTH;
+    const H = this.viewH;
+    const ciclo = 11;
+    const k = Math.floor(t / ciclo);
+    const dur = 4.5;
+    const p = (t - k * ciclo) / dur;
+    if (p > 1 || hash(k * 3.1) < 0.25) return; // às vezes o céu fica vazio
+    const daEsquerda = hash(k * 5.7) < 0.5;
+    const y0 = H * (0.15 + hash(k * 7.3) * 0.6);
+    const y1 = y0 + (hash(k * 9.9) - 0.5) * H * 0.5;
+    const x = daEsquerda ? -40 + p * (W + 80) : W + 40 - p * (W + 80);
+    const y = y0 + (y1 - y0) * p;
+    const ang = Math.atan2(y1 - y0, daEsquerda ? W : -W);
+    const n = 2 + Math.floor(hash(k * 2.2) * 3);
+    for (let b = 0; b < n; b++) {
+      const bx = x - Math.cos(ang) * b * 22 + (b % 2 ? 10 : -10) * Math.sin(ang);
+      const by = y - Math.sin(ang) * b * 22 + (b % 2 ? -10 : 10) * Math.cos(ang);
+      const asa = Math.sin(t * 14 + b * 1.3);
+      for (const sombra of [true, false]) {
+        ctx.save();
+        ctx.translate(bx + (sombra ? 16 : 0), by + (sombra ? 22 : 0));
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.fillStyle = sombra ? 'rgba(0, 0, 0, 0.16)' : '#1d2630';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.quadraticCurveTo(-7, -2 + asa * 3, -13, 2 + asa * 4);
+        ctx.quadraticCurveTo(-6, 1, 0, 3);
+        ctx.quadraticCurveTo(6, 1, 13, 2 + asa * 4);
+        ctx.quadraticCurveTo(7, -2 + asa * 3, 0, -6);
+        ctx.moveTo(-2, 3); ctx.lineTo(-4, 10); ctx.lineTo(0, 6); ctx.lineTo(4, 10); ctx.lineTo(2, 3);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  /** Sombra de nuvem passando devagar sobre o cenário. */
+  ambNuvens(camY) {
+    const ctx = this.ctx;
+    const t = this.time;
+    const W = WORLD_WIDTH;
+    ctx.fillStyle = 'rgba(0, 20, 30, 0.10)';
+    this.eachSlot(camY, 620, 1, 9, 211, (i, s, y) => {
+      if (hash(s + 1) < 0.35) return;
+      const larg = 150 + hash(s + 2) * 120;
+      const x = ((hash(s + 3) * (W + larg * 2) + t * 12) % (W + larg * 2)) - larg;
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const ox = (k - 2) * larg * 0.2 + (hash(s + k) - 0.5) * 20;
+        const oy = (hash(s + k + 9) - 0.5) * 40;
+        const r = larg * (0.18 + hash(s + k + 4) * 0.12);
+        ctx.moveTo(x + ox + r, y + oy);
+        ctx.ellipse(x + ox, y + oy, r, r * 0.7, 0, 0, Math.PI * 2);
+      }
+      ctx.fill(); // um só preenchimento: as partes da nuvem não escurecem onde se encostam
+    });
   }
 
   /** Cenários de chão: um "azulejo" pré-desenhado é repetido (rápido no celular). */
