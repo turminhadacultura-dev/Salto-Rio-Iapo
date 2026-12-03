@@ -31,6 +31,10 @@ A cada deploy, altere `CACHE_VERSION` em `sw.js` para renovar o cache offline.
 
 ## Sprites (`assets/sprites/`)
 
+Fluxo recomendado: coloque as imagens na pasta `conteudo/` (ao lado desta pasta, fora do git)
+e use `conteudo/PUBLICAR-SITE.bat`, que converte para `.webp`, grava aqui, troca a versão do
+cache e envia para o GitHub. Veja `conteudo/LEIA-ME.txt`.
+
 Opcionais: se o `.webp` não existir, o jogo usa o desenho vetorial.
 Os caminhos esperados estão em `game-data.json` (`chars/`, `items/`, `platforms/`, `bg/`).
 Personagens: imagem quadrada com os pés na borda inferior. Plataformas: a proporção é preservada.

@@ -3,7 +3,7 @@
  * - Cache-First para o shell (HTML/CSS/JS), ícones e sprites
  * Troque CACHE_VERSION a cada deploy para renovar o shell.
  */
-const CACHE_VERSION = 'v2026.12.02-211415';
+const CACHE_VERSION = 'v2026.12.03-061138';
 const SHELL_CACHE = `salto-iapo-shell-${CACHE_VERSION}`;
 const DATA_CACHE = `salto-iapo-data-${CACHE_VERSION}`;
 

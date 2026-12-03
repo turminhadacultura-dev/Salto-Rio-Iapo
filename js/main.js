@@ -41,15 +41,34 @@ function preloadSprites(data, renderer) {
   }
 }
 
-function registerServiceWorker() {
+/**
+ * Registra o Service Worker. Quando um deploy novo assume o controle,
+ * chama onUpdate() para a página recarregar com os arquivos novos.
+ */
+function registerServiceWorker(onUpdate) {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) onUpdate();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[sw] falhou:', err));
+    navigator.serviceWorker.register('./sw.js')
+      .then((reg) => {
+        // Ao voltar para o app depois de um tempo, procura versão nova
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) reg.update().catch(() => {});
+        });
+      })
+      .catch((err) => console.warn('[sw] falhou:', err));
   });
 }
 
 async function init() {
-  registerServiceWorker();
+  // Atualização do site: recarrega na hora se não estiver jogando;
+  // no meio da partida, espera o fim para não atrapalhar.
+  let updateReady = false;
+  let onUpdate = () => { updateReady = true; };
+  registerServiceWorker(() => onUpdate());
 
   const canvas = document.getElementById('game');
   let data;
@@ -118,7 +137,22 @@ async function init() {
   };
 
   const ui = new UI({ state, data, renderer, actions });
-  state.onChange((to) => ui.showState(to));
+  const calm = () => state.is(STATES.MENU) || state.is(STATES.LOADING);
+  onUpdate = () => {
+    if (calm()) location.reload();
+    else {
+      updateReady = true;
+      ui.toast('🆕 Versão nova do jogo! Ela entra quando você voltar ao menu.', 3500);
+    }
+  };
+  if (updateReady) onUpdate();
+  state.onChange((to) => {
+    if (updateReady && to === STATES.MENU) {
+      location.reload();
+      return;
+    }
+    ui.showState(to);
+  });
 
   // Pausa automática ao sair do app / trocar de aba
   document.addEventListener('visibilitychange', () => {
@@ -172,6 +206,15 @@ async function init() {
 
   state.go(STATES.MENU);
   loop.start();
+
+  // Gancho para os testes automáticos do PUBLICAR-SITE (só com ?teste=1 na URL)
+  if (new URLSearchParams(location.search).has('teste')) {
+    window.__jogo = {
+      state, actions, renderer, data, STATES,
+      get world() { return world; },
+      spriteKeys: () => [...renderer.sprites.keys()],
+    };
+  }
 }
 
 init();
