@@ -54,6 +54,7 @@ export class UI {
       hudPhaseBar: $('hud-phase-bar'),
       hudPhaseFill: $('hud-phase-fill'),
       menuPhases: $('menu-phases'),
+      howtoPhases: $('howto-phases'),
       goPhase: $('go-phase'),
       goTitle: $('gameover-title'),
       toast: $('toast'),
@@ -264,6 +265,11 @@ export class UI {
     this.el.menuBest.textContent = this.state.best;
     this.el.menuAlbum.textContent = `${this.state.albumCount}/${this.data.items.length}`;
     this.el.menuPhases.textContent = `${this.state.phasesDone}/${(this.data.phases || []).length}`;
+    const fases = this.data.phases || [];
+    if (this.el.howtoPhases && fases.length) {
+      const lista = fases.map((f) => `<strong>${escapeHtml(f.name)}</strong> (até ${f.to})`).join(', ');
+      this.el.howtoPhases.innerHTML = `São ${fases.length} fases: ${lista}. Cada uma é mais difícil que a anterior. Concluir fases libera novos personagens!`;
+    }
   }
 
   renderCharacterSelect() {
@@ -326,19 +332,20 @@ export class UI {
 
   buildStats(ch) {
     const p = ch.physics || {};
+    // [rótulo, valor, valor no nível 10]. Acima do nível 10 = superpoder (barra laranja).
     const stats = [
-      ['Pulo', ((p.jump ?? 1) ** 2) / (p.gravity ?? 1)],
-      ['Velocidade', p.speed ?? 1],
-      ['Controle', p.control ?? 1],
+      ['Pulo', ((p.jump ?? 1) ** 2) / (p.gravity ?? 1), 1.15 ** 2],
+      ['Velocidade', p.speed ?? 1, 1.25],
+      ['Controle', p.control ?? 1, 1.375],
     ];
     const wrap = document.createElement('span');
     wrap.className = 'stats';
     wrap.setAttribute('aria-hidden', 'true');
-    for (const [label, value] of stats) {
+    for (const [label, value, nivel10] of stats) {
       const l = document.createElement('span');
       l.textContent = label;
       const bar = document.createElement('span');
-      bar.className = 'stat-bar';
+      bar.className = value > nivel10 + 1e-6 ? 'stat-bar super' : 'stat-bar';
       const fill = document.createElement('span');
       // 0.8 → 10%, 1.0 → 50%, 1.3 → 100%
       fill.style.width = `${Math.round(Math.max(0.1, Math.min(1, (value - 0.75) / 0.5)) * 100)}%`;

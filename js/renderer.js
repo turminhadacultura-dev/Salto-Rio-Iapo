@@ -143,6 +143,8 @@ export class Renderer {
     const ph = phases[i] || phases[0] || {};
     return {
       background: ph.background || 'rio',
+      // desenho provisório do cenário: rio, ponte, pedrinhas ou terra
+      look: ph.look || ph.background || 'rio',
       base: ph.colors?.base || ['#1d7a82', '#0f5a60'],
       side: ph.colors?.side || '#3f7d3a',
     };
@@ -159,18 +161,18 @@ export class Renderer {
       const tw = WORLD_WIDTH;
       const th = (tile.height / tile.width) * tw;
       // Rio corre (correnteza); os outros cenários são "chão" e andam com a câmera
-      const flowT = ph.background === 'rio' && !this.reducedMotion ? this.time * 28 : 0;
-      const fator = ph.background === 'rio' ? 0.5 : 1;
+      const flowT = ph.look === 'rio' && !this.reducedMotion ? this.time * 28 : 0;
+      const fator = ph.look === 'rio' ? 0.5 : 1;
       const offset = ((-(camY * fator) + flowT) % th + th) % th;
       for (let y = offset - th; y < H; y += th) ctx.drawImage(tile, 0, y, tw, th + 0.5);
       return;
     }
-    switch (ph.background) {
+    switch (ph.look) {
       case 'ponte':
       case 'pedrinhas':
       case 'terra':
         this.drawTiled(camY, ph);
-        if (ph.background === 'terra') this.drawTrees(camY);
+        if (ph.look === 'terra') this.drawTrees(camY);
         break;
       default:
         this.drawRiver(camY, ph);
@@ -184,7 +186,7 @@ export class Renderer {
     const chave = ph.background;
     let tile = this.tileCache.get(chave);
     if (!tile) {
-      tile = this.buildTile(chave, ph, k);
+      tile = this.buildTile(ph.look, ph, k);
       this.tileCache.set(chave, tile);
     }
     const P = tile.period;
@@ -432,7 +434,8 @@ export class Renderer {
   backgroundModel(chave, larguraPx = 720) {
     const phases = this.data.phases || [];
     const i = Math.max(0, phases.findIndex((p) => p.background === chave));
-    const tile = this.buildTile(chave, this.phaseAt(i), larguraPx / WORLD_WIDTH);
+    const ph = this.phaseAt(i);
+    const tile = this.buildTile(ph.look, ph, larguraPx / WORLD_WIDTH);
     return tile.canvas;
   }
 
@@ -603,7 +606,7 @@ export class Renderer {
       return;
     }
 
-    if (skin) {
+    if (skin?.style) {
       this.drawSkin(skin.style, p);
       ctx.restore();
       return;

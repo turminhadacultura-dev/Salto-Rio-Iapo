@@ -457,6 +457,12 @@ kbd {
   background: var(--ambar);
 }
 
+/* Superpoder (nível acima de 10) */
+.stat-bar.super > span {
+  background: linear-gradient(90deg, #f08a24, #ff4fd8);
+  box-shadow: 0 0 6px #ff9f3a;
+}
+
 /* ---------- Álbum ---------- */
 .album-list {
   list-style: none;
