@@ -462,5 +462,16 @@
     "O aguapé flutua graças a bolsas de ar nas folhas, mas não aguenta muito peso.",
     "Não jogue lixo no rio: as plantas aquáticas e os bichos dependem de água limpa.",
     "A araucária pode viver por séculos e é a árvore símbolo do Paraná."
-  ]
+  ],
+  "ambientSprites": {
+    "peixes": "assets/sprites/anim/peixe.webp",
+    "folhas": "assets/sprites/anim/folha.webp",
+    "libelulas": "assets/sprites/anim/libelula.webp",
+    "capim": "assets/sprites/anim/capim.webp",
+    "poeira": "assets/sprites/anim/poeira.webp",
+    "borboletas": "assets/sprites/anim/borboleta.webp",
+    "passaros": "assets/sprites/anim/passaro.webp",
+    "nuvens": "assets/sprites/anim/nuvem.webp"
+  },
+  "spriteFrames": {}
 }

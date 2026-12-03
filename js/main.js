@@ -38,9 +38,13 @@ function preloadSprites(data, renderer) {
     // Plataformas próprias de cada fase (tábuas, pedras, arbustos...)
     ...(data.phases || []).flatMap((ph, i) => Object.entries(ph.platforms || {})
       .filter(([, sk]) => sk.sprite).map(([tipo, sk]) => [`platform:${i}:${tipo}`, sk.sprite])),
+    // Bichinhos da animação do fundo desenhados pelo usuário (pasta animacao)
+    ...Object.entries(data.ambientSprites || {}).map(([ef, src]) => [`amb:${ef}`, src]),
   ];
+  // Animação quadro a quadro: a imagem é uma tira com N quadros lado a lado
+  const quadros = data.spriteFrames || {};
   for (const [key, src] of jobs) {
-    loadImage(src).then((img) => renderer.setSprite(key, img));
+    loadImage(src).then((img) => renderer.setSprite(key, img, quadros[src] || 1));
   }
 }
 

@@ -8,6 +8,7 @@ import { WORLD_WIDTH, PLAYER_W, PLAYER_H } from './physics.js';
 
 const BANK_W = 20;
 const FLOW = 28; // velocidade da correnteza (px/s)
+const QUADROS_POR_SEGUNDO = 8; // velocidade das animações quadro a quadro do usuário
 
 /** Animação do fundo quando o .txt da fase não diz nada (mesma lista do conteudo_texto.py). */
 const AMBIENTE_PADRAO = {
@@ -32,6 +33,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.data = data;
     this.sprites = new Map();
+    this.animados = []; // imagens quadro a quadro (setSprite com quadros > 1)
     this.tileCache = new Map();
     this.phaseShown = 0;
     this.phasePrev = 0;
@@ -63,8 +65,40 @@ export class Renderer {
     this.onResize?.(this.viewH);
   }
 
-  setSprite(key, img) {
-    if (img) this.sprites.set(key, img);
+  /**
+   * Guarda uma imagem. Com `quadros` > 1 ela é uma tira de quadros lado a lado
+   * (animação quadro a quadro feita pelo atualizar.py): o jogo guarda no lugar dela
+   * um canvas do tamanho de 1 quadro e troca o quadro sozinho (atualizarQuadros).
+   * Assim todo o resto do desenho funciona igual, com ou sem animação.
+   */
+  setSprite(key, img, quadros = 1) {
+    if (!img) return;
+    if (quadros > 1) {
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.floor(img.width / quadros));
+      cv.height = img.height;
+      const anim = { cv, tira: img, n: quadros, atual: -1 };
+      this.animados.push(anim);
+      this.mostrarQuadro(anim, 0);
+      this.sprites.set(key, cv);
+      return;
+    }
+    this.sprites.set(key, img);
+  }
+
+  mostrarQuadro(anim, i) {
+    if (anim.atual === i) return;
+    const c = anim.cv.getContext('2d');
+    c.clearRect(0, 0, anim.cv.width, anim.cv.height);
+    c.drawImage(anim.tira, i * anim.cv.width, 0, anim.cv.width, anim.cv.height, 0, 0, anim.cv.width, anim.cv.height);
+    anim.atual = i;
+  }
+
+  /** Avança as animações quadro a quadro (QUADROS_POR_SEGUNDO). */
+  atualizarQuadros() {
+    if (!this.animados.length) return;
+    const passo = this.reducedMotion ? 0 : Math.floor(this.time * QUADROS_POR_SEGUNDO);
+    for (const a of this.animados) this.mostrarQuadro(a, passo % a.n);
   }
 
   /* ---------- Efeitos ---------- */
@@ -110,6 +144,7 @@ export class Renderer {
 
   render(world, dt) {
     this.time += dt;
+    this.atualizarQuadros();
     this.updateParticles(dt);
     const ctx = this.ctx;
     const k = this.dpr * this.scale;
@@ -210,6 +245,8 @@ export class Renderer {
    * Desenha os efeitos animados da fase que estão em `camada`.
    * Tudo é calculado a partir do tempo e da câmera (sem guardar estado), então
    * funciona igual na troca de fase e não pesa no celular.
+   * Cada bichinho usa o desenho do usuário (pasta animacao, chave amb:<efeito>) se existir;
+   * senão, o desenho simples (desenhaPeixe, desenhaFolha...).
    */
   drawAmbient(camY, ph, camada) {
     if (this.reducedMotion) return; // quem pediu menos movimento no aparelho fica sem animação de fundo
@@ -222,8 +259,8 @@ export class Renderer {
         case 'folhas': this.ambFolhas(camY, rio); break;
         case 'poeira': this.ambPoeira(camY); break;
         case 'capim': this.ambCapim(camY, rio); break;
-        case 'libelulas': this.ambVoadores(camY, 'libelula'); break;
-        case 'borboletas': this.ambVoadores(camY, 'borboleta'); break;
+        case 'libelulas': this.ambVoadores(camY, 'libelulas'); break;
+        case 'borboletas': this.ambVoadores(camY, 'borboletas'); break;
         case 'passaros': this.ambPassaros(); break;
         case 'nuvens': this.ambNuvens(camY); break;
         default: break;
@@ -249,38 +286,58 @@ export class Renderer {
     }
   }
 
+  /** Desenho do usuário para um efeito (null = usar o desenho simples). */
+  ambImg(ef) {
+    return this.sprites.get(`amb:${ef}`) || null;
+  }
+
+  /** Desenha a imagem centrada em (0,0), com a altura `alt` (largura pela proporção). */
+  imgCentro(c, img, alt) {
+    const larg = (img.width / img.height) * alt;
+    c.drawImage(img, -larg / 2, -alt / 2, larg, alt);
+  }
+
   /** Peixinhos (lambaris) nadando rio acima, vistos de cima, por baixo da água. */
   ambPeixes(camY, rio) {
     if (!rio) return;
     const ctx = this.ctx;
     const t = this.time;
+    const img = this.ambImg('peixes');
     // nadam contra a correnteza: sobem devagar na tela
     this.eachSlot(camY, 150, 0.5, FLOW - 46, 11, (i, s, y) => {
       if (hash(s + 1) < 0.35) return;
       const larg = WORLD_WIDTH - BANK_W * 2 - 40;
       const x = BANK_W + 20 + hash(s + 2) * larg + Math.sin(t * 0.7 + s) * 24;
       const tam = 11 + hash(s + 3) * 8;
-      const ang = Math.sin(t * 0.7 + s) * 0.35; // vira um pouco quando desvia
-      const rabo = Math.sin(t * 9 + s) * 0.45;
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(ang);
-      ctx.fillStyle = hash(s + 4) < 0.3 ? 'rgba(225, 205, 150, 0.42)' : 'rgba(6, 34, 38, 0.42)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, tam * 0.32, tam, 0, 0, Math.PI * 2); // corpo (cabeça para cima)
-      ctx.fill();
-      ctx.save();
-      ctx.translate(0, tam * 0.9);
-      ctx.rotate(rabo);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-tam * 0.4, tam * 0.6);
-      ctx.lineTo(tam * 0.4, tam * 0.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      ctx.rotate(Math.sin(t * 0.7 + s) * 0.35); // vira um pouco quando desvia
+      if (img) {
+        ctx.globalAlpha *= 0.85; // fica um pouco "debaixo d'água"
+        this.imgCentro(ctx, img, tam * 2.6);
+      } else {
+        const cor = hash(s + 4) < 0.3 ? 'rgba(225, 205, 150, 0.42)' : 'rgba(6, 34, 38, 0.42)';
+        this.desenhaPeixe(ctx, tam, Math.sin(t * 9 + s) * 0.45, cor);
+      }
       ctx.restore();
     });
+  }
+
+  desenhaPeixe(c, tam, rabo, cor) {
+    c.fillStyle = cor;
+    c.beginPath();
+    c.ellipse(0, 0, tam * 0.32, tam, 0, 0, Math.PI * 2); // corpo (cabeça para cima)
+    c.fill();
+    c.save();
+    c.translate(0, tam * 0.9);
+    c.rotate(rabo);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(-tam * 0.4, tam * 0.6);
+    c.lineTo(tam * 0.4, tam * 0.6);
+    c.closePath();
+    c.fill();
+    c.restore();
   }
 
   /** Folhas: no rio descem boiando com a correnteza; no chão o vento as leva de lado, girando. */
@@ -288,6 +345,7 @@ export class Renderer {
     const ctx = this.ctx;
     const t = this.time;
     const W = WORLD_WIDTH;
+    const img = this.ambImg('folhas');
     const cores = rio ? ['#6f9a3a', '#c9a23a', '#8b5a2b'] : ['#c98b2c', '#a0522d', '#d8b04a', '#7a8f3a'];
     this.eachSlot(camY, rio ? 120 : 170, rio ? 0.5 : 1, rio ? FLOW + 8 : 0, 37, (i, s, y) => {
       if (hash(s + 1) < 0.45) return;
@@ -306,37 +364,54 @@ export class Renderer {
       ctx.save();
       ctx.translate(x, yy);
       ctx.rotate(giro);
-      ctx.fillStyle = cores[Math.floor(hash(s + 4) * cores.length)];
-      ctx.beginPath();
-      ctx.moveTo(0, -tam);
-      ctx.quadraticCurveTo(tam * 0.8, 0, 0, tam);
-      ctx.quadraticCurveTo(-tam * 0.8, 0, 0, -tam);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(40, 25, 10, 0.45)';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(0, -tam); ctx.lineTo(0, tam); ctx.stroke();
+      if (img) this.imgCentro(ctx, img, tam * 2.4);
+      else this.desenhaFolha(ctx, tam, cores[Math.floor(hash(s + 4) * cores.length)]);
       ctx.restore();
     });
+  }
+
+  desenhaFolha(c, tam, cor) {
+    c.fillStyle = cor;
+    c.beginPath();
+    c.moveTo(0, -tam);
+    c.quadraticCurveTo(tam * 0.8, 0, 0, tam);
+    c.quadraticCurveTo(-tam * 0.8, 0, 0, -tam);
+    c.fill();
+    c.strokeStyle = 'rgba(40, 25, 10, 0.45)';
+    c.lineWidth = 0.8;
+    c.beginPath(); c.moveTo(0, -tam); c.lineTo(0, tam); c.stroke();
   }
 
   /** Poeira que o vento levanta da rua de terra. */
   ambPoeira(camY) {
     const ctx = this.ctx;
     const t = this.time;
+    const img = this.ambImg('poeira');
     this.eachSlot(camY, 230, 1, 0, 71, (i, s, y) => {
       if (hash(s + 1) < 0.4) return;
       const dur = 3.5 + hash(s + 2) * 2.5;
       const p = ((t + hash(s + 3) * dur) % dur) / dur; // 0 → 1 a cada rajada
       const x0 = 30 + hash(s + 4) * (WORLD_WIDTH - 160);
-      const a = Math.sin(p * Math.PI) * 0.22;
-      ctx.fillStyle = `rgba(214, 180, 130, ${a.toFixed(3)})`;
-      for (let k = 0; k < 4; k++) {
-        const r = 4 + p * (10 + k * 3);
-        ctx.beginPath();
-        ctx.arc(x0 + p * 110 + k * 9, y - k * 4 - p * 6, r, 0, Math.PI * 2);
-        ctx.fill();
+      const a = Math.sin(p * Math.PI);
+      ctx.save();
+      ctx.translate(x0 + p * 110, y - p * 6);
+      if (img) {
+        ctx.globalAlpha *= a * 0.8;
+        this.imgCentro(ctx, img, 14 + p * 26);
+      } else {
+        this.desenhaPoeira(ctx, p, a);
       }
+      ctx.restore();
     });
+  }
+
+  desenhaPoeira(c, p, a) {
+    c.fillStyle = `rgba(214, 180, 130, ${(a * 0.22).toFixed(3)})`;
+    for (let k = 0; k < 4; k++) {
+      c.beginPath();
+      c.arc(k * 9 - 13, -k * 4, 4 + p * (10 + k * 3), 0, Math.PI * 2);
+      c.fill();
+    }
   }
 
   /** Tufos de capim nas margens, balançando com o vento. */
@@ -345,7 +420,7 @@ export class Renderer {
     const t = this.time;
     const W = WORLD_WIDTH;
     const borda = rio ? BANK_W : 22;
-    ctx.lineCap = 'round';
+    const img = this.ambImg('capim');
     this.eachSlot(camY, 46, 1, 0, 97, (i, s, y) => {
       for (const lado of [0, 1]) {
         const ss = s + lado * 5.5;
@@ -353,27 +428,44 @@ export class Renderer {
         const x = lado ? W - 2 - hash(ss + 2) * (borda - 4) : 2 + hash(ss + 2) * (borda - 4);
         const dir = lado ? -1 : 1; // inclina para dentro da tela
         const balanco = Math.sin(t * 1.8 + ss * 0.7) * 0.35 + Math.sin(t * 3.1 + ss) * 0.1;
-        ctx.strokeStyle = hash(ss + 3) < 0.5 ? '#6f9e3e' : '#8fb85a';
-        ctx.lineWidth = 1.6;
-        for (let k = -1; k <= 1; k++) {
-          const alt = 10 + hash(ss + 4 + k) * 8;
-          const ang = dir * (0.5 + k * 0.35) + balanco;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.quadraticCurveTo(x + Math.sin(ang) * alt * 0.5, y - alt * 0.6,
-            x + Math.sin(ang) * alt, y - Math.cos(ang) * alt);
-          ctx.stroke();
+        ctx.save();
+        ctx.translate(x, y);
+        if (img) {
+          // tufo do usuário: a base fica no chão e o topo balança
+          ctx.rotate(balanco * 0.6);
+          ctx.scale(dir, 1);
+          const alt = 18 + hash(ss + 4) * 8;
+          const larg = (img.width / img.height) * alt;
+          ctx.drawImage(img, -larg / 2, -alt, larg, alt);
+        } else {
+          this.desenhaCapim(ctx, dir, balanco, ss, hash(ss + 3) < 0.5 ? '#6f9e3e' : '#8fb85a');
         }
+        ctx.restore();
       }
     });
   }
 
+  desenhaCapim(c, dir, balanco, ss, cor) {
+    c.strokeStyle = cor;
+    c.lineWidth = 1.6;
+    c.lineCap = 'round';
+    for (let k = -1; k <= 1; k++) {
+      const alt = 10 + hash(ss + 4 + k) * 8;
+      const ang = dir * (0.5 + k * 0.35) + balanco;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(Math.sin(ang) * alt * 0.5, -alt * 0.6, Math.sin(ang) * alt, -Math.cos(ang) * alt);
+      c.stroke();
+    }
+  }
+
   /** Libélulas e borboletas: voam passeando por cima do cenário. */
-  ambVoadores(camY, tipo) {
+  ambVoadores(camY, ef) {
     const ctx = this.ctx;
     const t = this.time;
     const W = WORLD_WIDTH;
-    const libelula = tipo === 'libelula';
+    const libelula = ef === 'libelulas';
+    const img = this.ambImg(ef);
     this.eachSlot(camY, libelula ? 280 : 320, 1, 0, libelula ? 131 : 173, (i, s, y) => {
       if (hash(s + 1) < 0.5) return;
       const cx = 50 + hash(s + 2) * (W - 100);
@@ -385,37 +477,44 @@ export class Renderer {
       const dy = Math.cos(t * a * 1.6 + s) * 64 * a;
       ctx.save();
       ctx.translate(x, yy);
-      if (libelula) {
-        ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
-        const bate = 0.55 + Math.abs(Math.sin(t * 38 + s)) * 0.45;
-        ctx.fillStyle = 'rgba(225, 245, 255, 0.55)';
-        for (const [wy, wl] of [[-2, 9], [2, 8]]) {
-          for (const lado of [-1, 1]) {
-            ctx.beginPath();
-            ctx.ellipse(lado * wl * 0.55 * bate, wy, wl * 0.6 * bate, 1.8, lado * 0.15, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.strokeStyle = hash(s + 4) < 0.5 ? '#1f6fb2' : '#2a9d6f';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 9); ctx.stroke();
+      ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2); // a cabeça (topo do desenho) aponta para onde voa
+      if (img) {
+        this.imgCentro(ctx, img, libelula ? 26 : 22);
+      } else if (libelula) {
+        this.desenhaLibelula(ctx, 0.55 + Math.abs(Math.sin(t * 38 + s)) * 0.45, hash(s + 4) < 0.5 ? '#1f6fb2' : '#2a9d6f');
       } else {
-        ctx.rotate(Math.atan2(dy, dx) + Math.PI / 2);
-        const abre = 0.25 + Math.abs(Math.sin(t * 11 + s)) * 0.75; // asas batendo
         const cores = ['#f2c230', '#f08a24', '#ffffff', '#7fb3e6'];
-        ctx.fillStyle = cores[Math.floor(hash(s + 4) * cores.length)];
-        for (const lado of [-1, 1]) {
-          ctx.beginPath();
-          ctx.ellipse(lado * 4 * abre, -2, 4.5 * abre, 4.5, 0, 0, Math.PI * 2);
-          ctx.ellipse(lado * 3 * abre, 3, 3 * abre, 3, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = '#3a2a1a';
-        ctx.fillRect(-0.8, -5, 1.6, 10);
+        this.desenhaBorboleta(ctx, 0.25 + Math.abs(Math.sin(t * 11 + s)) * 0.75, cores[Math.floor(hash(s + 4) * cores.length)]);
       }
       ctx.restore();
     });
+  }
+
+  desenhaLibelula(c, bate, cor) {
+    c.fillStyle = 'rgba(225, 245, 255, 0.55)';
+    for (const [wy, wl] of [[-2, 9], [2, 8]]) {
+      for (const lado of [-1, 1]) {
+        c.beginPath();
+        c.ellipse(lado * wl * 0.55 * bate, wy, wl * 0.6 * bate, 1.8, lado * 0.15, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.strokeStyle = cor;
+    c.lineWidth = 2;
+    c.lineCap = 'round';
+    c.beginPath(); c.moveTo(0, -6); c.lineTo(0, 9); c.stroke();
+  }
+
+  desenhaBorboleta(c, abre, cor) {
+    c.fillStyle = cor;
+    for (const lado of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(lado * 4 * abre, -2, 4.5 * abre, 4.5, 0, 0, Math.PI * 2);
+      c.ellipse(lado * 3 * abre, 3, 3 * abre, 3, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = '#3a2a1a';
+    c.fillRect(-0.8, -5, 1.6, 10);
   }
 
   /** De vez em quando um bando de andorinhas cruza a tela (com a sombra no chão). */
@@ -424,6 +523,7 @@ export class Renderer {
     const t = this.time;
     const W = WORLD_WIDTH;
     const H = this.viewH;
+    const img = this.ambImg('passaros');
     const ciclo = 11;
     const k = Math.floor(t / ciclo);
     const dur = 4.5;
@@ -444,18 +544,31 @@ export class Renderer {
         ctx.save();
         ctx.translate(bx + (sombra ? 16 : 0), by + (sombra ? 22 : 0));
         ctx.rotate(ang + Math.PI / 2);
-        ctx.fillStyle = sombra ? 'rgba(0, 0, 0, 0.16)' : '#1d2630';
-        ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.quadraticCurveTo(-7, -2 + asa * 3, -13, 2 + asa * 4);
-        ctx.quadraticCurveTo(-6, 1, 0, 3);
-        ctx.quadraticCurveTo(6, 1, 13, 2 + asa * 4);
-        ctx.quadraticCurveTo(7, -2 + asa * 3, 0, -6);
-        ctx.moveTo(-2, 3); ctx.lineTo(-4, 10); ctx.lineTo(0, 6); ctx.lineTo(4, 10); ctx.lineTo(2, 3);
-        ctx.fill();
+        if (img) {
+          if (sombra) {
+            ctx.globalAlpha *= 0.18;
+            ctx.filter = 'brightness(0)'; // sombra escura com o formato do desenho
+          }
+          this.imgCentro(ctx, img, 30);
+          ctx.filter = 'none';
+        } else {
+          this.desenhaPassaro(ctx, asa, sombra ? 'rgba(0, 0, 0, 0.16)' : '#1d2630');
+        }
         ctx.restore();
       }
     }
+  }
+
+  desenhaPassaro(c, asa, cor) {
+    c.fillStyle = cor;
+    c.beginPath();
+    c.moveTo(0, -6);
+    c.quadraticCurveTo(-7, -2 + asa * 3, -13, 2 + asa * 4);
+    c.quadraticCurveTo(-6, 1, 0, 3);
+    c.quadraticCurveTo(6, 1, 13, 2 + asa * 4);
+    c.quadraticCurveTo(7, -2 + asa * 3, 0, -6);
+    c.moveTo(-2, 3); c.lineTo(-4, 10); c.lineTo(0, 6); c.lineTo(4, 10); c.lineTo(2, 3);
+    c.fill();
   }
 
   /** Sombra de nuvem passando devagar sobre o cenário. */
@@ -463,21 +576,61 @@ export class Renderer {
     const ctx = this.ctx;
     const t = this.time;
     const W = WORLD_WIDTH;
-    ctx.fillStyle = 'rgba(0, 20, 30, 0.10)';
+    const img = this.ambImg('nuvens');
     this.eachSlot(camY, 620, 1, 9, 211, (i, s, y) => {
       if (hash(s + 1) < 0.35) return;
       const larg = 150 + hash(s + 2) * 120;
       const x = ((hash(s + 3) * (W + larg * 2) + t * 12) % (W + larg * 2)) - larg;
-      ctx.beginPath();
-      for (let k = 0; k < 5; k++) {
-        const ox = (k - 2) * larg * 0.2 + (hash(s + k) - 0.5) * 20;
-        const oy = (hash(s + k + 9) - 0.5) * 40;
-        const r = larg * (0.18 + hash(s + k + 4) * 0.12);
-        ctx.moveTo(x + ox + r, y + oy);
-        ctx.ellipse(x + ox, y + oy, r, r * 0.7, 0, 0, Math.PI * 2);
+      ctx.save();
+      ctx.translate(x, y);
+      if (img) {
+        ctx.globalAlpha *= 0.45; // a nuvem do usuário passa meio transparente
+        ctx.drawImage(img, -larg / 2, -(img.height / img.width) * larg / 2, larg, (img.height / img.width) * larg);
+      } else {
+        this.desenhaNuvem(ctx, larg, s);
       }
-      ctx.fill(); // um só preenchimento: as partes da nuvem não escurecem onde se encostam
+      ctx.restore();
     });
+  }
+
+  desenhaNuvem(c, larg, s, cor = 'rgba(0, 20, 30, 0.10)') {
+    c.fillStyle = cor;
+    c.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const ox = (k - 2) * larg * 0.2 + (hash(s + k) - 0.5) * 20;
+      const oy = (hash(s + k + 9) - 0.5) * 40;
+      const r = larg * (0.18 + hash(s + k + 4) * 0.12);
+      c.moveTo(ox + r, oy);
+      c.ellipse(ox, oy, r, r * 0.7, 0, 0, Math.PI * 2);
+    }
+    c.fill(); // um só preenchimento: as partes da nuvem não escurecem onde se encostam
+  }
+
+  /**
+   * Modelo de um bichinho da animação (para conteudo/_modelos/animacao): o desenho simples,
+   * grande e centrado, na posição em que o usuário deve desenhar (cabeça para cima).
+   */
+  ambientModel(ef, px = 256) {
+    const cv = document.createElement('canvas');
+    const larguraNuvem = ef === 'nuvens';
+    cv.width = larguraNuvem ? px * 2 : px;
+    cv.height = px;
+    const c = cv.getContext('2d');
+    c.translate(cv.width / 2, cv.height / 2);
+    const k = px / 40; // os desenhos simples têm ~40 unidades
+    c.scale(k, k);
+    switch (ef) {
+      case 'peixes': c.translate(0, -3); this.desenhaPeixe(c, 14, 0, '#3b6f74'); break;
+      case 'folhas': this.desenhaFolha(c, 15, '#c98b2c'); break;
+      case 'poeira': c.translate(-3, 5); c.scale(0.6, 0.6); this.desenhaPoeira(c, 0.6, 3); break;
+      case 'capim': c.translate(-5, 17); c.scale(1.1, 1.1); this.desenhaCapim(c, 1, -0.3, 3, '#6f9e3e'); break;
+      case 'libelulas': c.scale(1.6, 1.6); this.desenhaLibelula(c, 1, '#1f6fb2'); break;
+      case 'borboletas': c.scale(2, 2); this.desenhaBorboleta(c, 1, '#f2c230'); break;
+      case 'passaros': c.scale(1.3, 1.3); this.desenhaPassaro(c, 0.3, '#1d2630'); break;
+      case 'nuvens': c.scale(0.14, 0.14); this.desenhaNuvem(c, 260, 211, 'rgba(0, 20, 30, 0.45)'); break;
+      default: break;
+    }
+    return cv;
   }
 
   /** Cenários de chão: um "azulejo" pré-desenhado é repetido (rápido no celular). */
