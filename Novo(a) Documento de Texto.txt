@@ -1,3 +1,0 @@
-git add .
-git commit -m "descreva a mudança"
-git push
